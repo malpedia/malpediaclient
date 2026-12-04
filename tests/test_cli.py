@@ -191,7 +191,8 @@ def test_login_status_logout(recorder: Recorder, tmp_path: Path) -> None:
     assert run("auth", "login", "--with-token", stdin="tok\n").exit_code == 0
     path = tmp_path / "cfg" / "config.json"
     assert json.loads(path.read_text()) == {"apitoken": "tok"}
-    assert path.stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":  # Windows has no POSIX mode bits; stat reports 0o666
+        assert path.stat().st_mode & 0o777 == 0o600
     assert recorder.last.headers["Authorization"] == "apitoken tok"
 
     result = run("auth", "status")
