@@ -128,8 +128,11 @@ uv run ruff check && uv run ruff format --check && uv run ty check
 ```
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
-To release, run the Release workflow from the Actions tab with the new version number. It sets the version,
-writes the CHANGELOG.md entry, tags the commit, publishes to PyPI with trusted publishing and creates the GitHub
+To release, run the Prepare release workflow from the Actions tab with the new version number. It sets the version,
+writes the CHANGELOG.md entry and pushes both to a `release/v<version>` branch. Open the pull request from that branch,
+review the entry and merge it, then tag the merge commit and push the tag (`git tag v1.2.0 <commit> && git push origin
+v1.2.0`). The tag runs the Release workflow, which checks the tag against `master`, `pyproject.toml` and CHANGELOG.md,
+publishes to PyPI with trusted publishing once a maintainer approves the `pypi` environment, and creates the GitHub
 release. Notes written under `## [Unreleased]` in CHANGELOG.md become the entry. If that section is empty, the entry is
 generated from the commits since the last release with [git-cliff](https://git-cliff.org/).
 The `malpediaclient` handover package in `legacy/malpediaclient` is released by hand, see its README.
