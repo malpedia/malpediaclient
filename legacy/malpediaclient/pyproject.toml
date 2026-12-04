@@ -1,0 +1,27 @@
+[project]
+name = "malpediaclient"
+version = "0.4.0"
+description = "Deprecated: this package moved to malpedia. Run pip install malpedia."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Steffen Enders", email = "steffen.enders@tu-dortmund.de" }]
+requires-python = ">=3.11"
+dependencies = ["malpedia>=1.0.0,<2"]
+classifiers = [
+    "Development Status :: 7 - Inactive",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://pypi.org/project/malpedia/"
+Repository = "https://github.com/malpedia/malpediaclient"
+
+[tool.uv.sources]
+malpedia = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14"]
+build-backend = "uv_build"
