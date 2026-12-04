@@ -1,0 +1,87 @@
+name: Prepare release
+
+# Writes the version bump and the CHANGELOG.md entry onto a release/v<version>
+# branch. A maintainer opens the pull request from it; once that is merged, pushing
+# the v<version> tag onto the merge commit runs the Release workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, e.g. 1.2.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Validate input
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::Run this workflow from $DEFAULT_BRANCH"
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([a-z]+[0-9]+)?$ ]]; then
+            echo "::error::'$VERSION' is not a version like 1.2.0"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: false
+      - name: Fail if the tag or the branch exists
+        run: |
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists"
+            exit 1
+          fi
+          if git ls-remote --exit-code --heads origin "release/v$VERSION" >/dev/null; then
+            echo "::error::Branch release/v$VERSION already exists"
+            exit 1
+          fi
+      - name: Set version
+        run: uv version "$VERSION" --no-sync
+      - name: Update CHANGELOG.md
+        run: |
+          NOTES=$(awk '/^## \[Unreleased\]$/ {found = 1; next} /^## / {found = 0} found' CHANGELOG.md)
+          if [[ -n "${NOTES//[[:space:]]/}" ]]; then
+            SECTION=$(printf '## [%s](https://github.com/%s/releases/tag/v%s) - %s\n%s' \
+              "$VERSION" "$GITHUB_REPOSITORY" "$VERSION" "$(date -u +%F)" "$NOTES")
+          else
+            SECTION=$(uvx git-cliff@2.14.2 --unreleased --tag "v$VERSION" --strip all)
+          fi
+          export SECTION
+          awk '/^## \[Unreleased\]$/ {print; print ""; print ENVIRON["SECTION"]; print ""; skip = 1; next}
+            skip && /^## / {skip = 0} !skip' CHANGELOG.md > CHANGELOG.new
+          mv CHANGELOG.new CHANGELOG.md
+      - name: Commit and push the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "release/v$VERSION"
+          git commit -am "chore(release): v$VERSION"
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "release/v$VERSION"
+          {
+            echo "Branch \`release/v$VERSION\` is pushed. Next:"
+            echo
+            echo "1. [Open the pull request](https://github.com/$GITHUB_REPOSITORY/compare/$DEFAULT_BRANCH...release/v$VERSION?expand=1), review the CHANGELOG.md entry and merge it."
+            echo "2. Tag the merge commit and push the tag: \`git tag v$VERSION <merge commit> && git push origin v$VERSION\`."
+          } >> "$GITHUB_STEP_SUMMARY"
